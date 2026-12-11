@@ -179,4 +179,56 @@ return array(
 			return null;
 		},
 	),
+
+	array(
+		'grupo' => 'gemini',
+		'nome'  => 'falha passageira de stream se repete; falha de conteúdo, não',
+		'executar' => function () {
+			foreach ( array( 'conexao', 'indisponivel' ) as $c ) {
+				if ( ! Livia_Gemini::vale_repetir_stream( $c ) ) {
+					return "{$c} não ganha a segunda tentativa";
+				}
+			}
+			foreach ( array( 'cota', 'bloqueado_seguranca', 'chave_invalida', 'sem_texto' ) as $c ) {
+				if ( Livia_Gemini::vale_repetir_stream( $c ) ) {
+					return "{$c} seria repetido sem chance de dar certo";
+				}
+			}
+			return null;
+		},
+	),
+
+	array(
+		'grupo' => 'gemini',
+		'nome'  => 'sobrecarga e resposta vazia não dizem "a conexão caiu"',
+		'executar' => function () {
+			$rede  = Livia_Gemini::mensagem_para_cliente( new WP_Error( 'conexao', '' ), 'WhatsApp (47) 3433-5066' );
+			$cheio = Livia_Gemini::mensagem_para_cliente( new WP_Error( 'indisponivel', '' ), 'WhatsApp (47) 3433-5066' );
+			$vazia = Livia_Gemini::mensagem_para_cliente( new WP_Error( 'sem_texto', '' ), 'WhatsApp (47) 3433-5066' );
+			if ( $cheio === $rede || $vazia === $rede ) {
+				return 'a mesma frase de conexão para um problema que não é de conexão';
+			}
+			// A pessoa precisa saber que não é a internet dela.
+			if ( false === strpos( $cheio, 'seu lado' ) ) {
+				return 'sobrecarga não deixa claro que o problema não é do cliente';
+			}
+			return false === strpos( $vazia, '(47) 3433-5066' ) ? 'resposta vazia não oferece o canal' : null;
+		},
+	),
+
+	array(
+		'grupo' => 'gemini',
+		'nome'  => 'o streaming corta por silêncio, não pelo tamanho da resposta',
+		'executar' => function () {
+			// Com o prazo total em 15 s, a resposta longa morria no meio. O
+			// teto do stream precisa caber uma resposta inteira com folga, e o
+			// processo precisa caber o stream.
+			if ( Livia_Gemini::PRAZO_STREAM < 2 * Livia_Gemini::TIMEOUT ) {
+				return 'teto do stream curto demais para uma resposta longa';
+			}
+			return Livia_Gemini::PRAZO_PROCESSO_STREAM > Livia_Gemini::PRAZO_STREAM + Livia_Gemini::TIMEOUT
+				? null
+				: 'o processo morre antes do stream e da segunda tentativa';
+		},
+	),
 );

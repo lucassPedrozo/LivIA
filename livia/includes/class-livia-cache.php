@@ -114,6 +114,16 @@ class Livia_Cache {
 			return $guardado['nome'];
 		}
 
+		// Criar o cache acabou de falhar: não tenta de novo a cada pergunta.
+		// Cada tentativa é uma chamada à API ANTES da resposta, e quando a
+		// causa é permanente (instrução pequena demais para cachear) toda
+		// pergunta do horário de pico pagava esse atraso — com o cliente
+		// olhando para os três pontinhos. Passada a janela do erro, volta a
+		// tentar sozinho.
+		if ( null !== self::ultimo_erro() ) {
+			return null;
+		}
+
 		return self::criar( $instrucao, $modelo, $assinatura );
 	}
 
@@ -126,7 +136,8 @@ class Livia_Cache {
 		// Mesmo atalho dos outros caminhos de rede: permite testar sem cota.
 		$curto = apply_filters( 'livia_pre_criar_cache', null, $instrucao, $modelo );
 		if ( null !== $curto ) {
-			return is_string( $curto ) ? $curto : null;
+			// Recusa simulada segue o mesmo caminho da recusa de verdade.
+			return is_string( $curto ) ? $curto : self::falhou( 'a API recusou o cache' );
 		}
 
 		$chave = Livia_Config::api_key();
@@ -137,7 +148,9 @@ class Livia_Cache {
 		$resposta = wp_remote_post(
 			Livia_Gemini::ENDPOINT . '/cachedContents',
 			array(
-				'timeout'     => 20,
+				// Curto: isto roda enquanto o cliente espera, e cache é economia,
+				// não requisito. Sem ele, a resposta sai do mesmo jeito.
+				'timeout'     => 6,
 				'headers'     => array(
 					'Content-Type'   => 'application/json',
 					'X-goog-api-key' => $chave,
@@ -188,9 +201,10 @@ class Livia_Cache {
 	/**
 	 * Guarda o motivo e desiste — sem barulho para o cliente.
 	 *
-	 * A janela curta é de propósito: se a causa for transitória, a próxima
-	 * pergunta tenta de novo. Se for permanente (instrução pequena demais),
-	 * o motivo fica visível no painel e alguém decide desligar o cache.
+	 * A janela curta é de propósito: enquanto ela dura, ninguém tenta de novo
+	 * (ver nome()); quando acaba, a próxima pergunta tenta. Se a causa for
+	 * permanente (instrução pequena demais), o motivo fica visível no painel e
+	 * alguém decide desligar o cache.
 	 */
 	private static function falhou( $motivo ) {
 		set_transient( self::ULTIMO_ERRO, $motivo, 15 * MINUTE_IN_SECONDS );

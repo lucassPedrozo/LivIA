@@ -513,6 +513,28 @@ acima da latência medida.
 O botão não aparece em limite de ritmo nem com o disjuntor aberto. Ali repetir só piora, e um
 botão que não resolve nada ensina a pessoa a não confiar nele.
 
+### O streaming parava sozinho
+
+Os 15 s acima valiam também para o streaming, só que lá o `CURLOPT_TIMEOUT` mede a
+transferência **inteira**: uma resposta que ainda estava chegando, palavra por palavra, era
+cortada no segundo quinze. Numa medição local, o modelo levou 8,7 s só para mandar a primeira
+palavra. O cliente via o texto sumir e virar "a conexão falhou". Era a maior parte do "parou
+sem explicação".
+
+| | Era | É |
+|---|---|---|
+| O que derruba o stream | 15 s de transferência | **15 s de silêncio** (`LOW_SPEED`), teto de 45 s |
+| 503 / rede antes da primeira palavra | erro na hora | **uma segunda tentativa** (como o caminho inteiro já fazia) |
+| Enquanto o modelo pensa | silêncio | **`: ping` a cada 4 s**, que o navegador e o proxy leem como sinal de vida |
+| Navegador esperando | sem prazo nenhum: balão vazio e campo travado para sempre | **prazos** (15 s sessão, 60 s resposta, 25 s de silêncio no stream) |
+| Conversa vencida (aba aberta há 2 h) | "atualize a página" | **renova a sessão e repete sozinho** |
+| Cache de contexto | o do principal ia também para a reserva (400, lido como "chave inválida") | **só o principal usa cache** |
+| Criar o cache falhou | tentava de novo a cada pergunta, até 20 s antes de responder | **espera a janela do erro**, prazo de 6 s |
+| Mensagem de falha | "a conexão falhou" para quase tudo | **uma frase por causa** — sobrecarga, resposta vazia, queda no meio, internet do cliente |
+
+Falha aparece num balão âmbar com ícone, separado das falas, com "Tentar de novo" e o canal
+humano logo abaixo. Falha não entra na lembrança da aba, nem pede avaliação.
+
 ## O polegar
 
 Embaixo de cada resposta dela, dois ícones discretos. É o sinal mais barato que existe — não

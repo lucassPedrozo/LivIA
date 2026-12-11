@@ -84,6 +84,31 @@ class Livia_Widget {
 			'rotulo'   => Livia_Config::rotulo(),
 
 			/**
+			 * O canal humano, para a saída de emergência do widget.
+			 *
+			 * Quando a resposta não vem por um problema do nosso lado, a pessoa
+			 * não fica só com "tente de novo": vê também por onde a equipe
+			 * atende. É o mesmo texto que a base já mostra nas respostas.
+			 */
+			'canal'    => Livia_Config::canal(),
+
+			/**
+			 * O que a LivIA promete, no topo da conversa.
+			 *
+			 * Duas frases, as duas verdadeiras por construção: ela só responde
+			 * com o que está na base, e o que não está ela devolve para a
+			 * equipe em vez de inventar. Dizer isso de saída é o que faz a
+			 * pessoa confiar na resposta — e entender o "não sei" quando vier.
+			 */
+			'promessas' => apply_filters(
+				'livia_promessas',
+				array(
+					'Respondo com base nas orientações da equipe.',
+					'Se eu não souber, digo — e te passo o contato certo.',
+				)
+			),
+
+			/**
 			 * Perguntas de partida, como botões abaixo da primeira fala.
 			 *
 			 * Uma caixa de texto vazia com "pergunte do seu jeito mesmo" não

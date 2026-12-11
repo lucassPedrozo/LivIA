@@ -124,7 +124,16 @@ class Livia_Rest {
 	public static function abrir_sessao( $req ) {
 		$pode = Livia_Limites::pode_abrir_sessao();
 		if ( is_wp_error( $pode ) ) {
-			return new WP_REST_Response( array( 'erro' => $pode->get_error_code() ), 429 );
+			// Com frase: sem ela, o widget só sabia dizer "não consegui", e
+			// quem divide a rede com muita gente (escritório, proxy mal
+			// configurado) ficava sem saber por quê.
+			return new WP_REST_Response(
+				array(
+					'erro'     => $pode->get_error_code(),
+					'resposta' => $pode->get_error_message(),
+				),
+				429
+			);
 		}
 
 		if ( ! Livia_Config::esta_configurado() ) {
@@ -610,7 +619,7 @@ class Livia_Rest {
 		// A resposta pode demorar o prazo inteiro do modelo. O padrão de muitos
 		// servidores é 30s, e cortar no meio deixaria o cliente sem nada.
 		if ( function_exists( 'set_time_limit' ) ) {
-			@set_time_limit( Livia_Gemini::TIMEOUT + 15 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+			@set_time_limit( Livia_Gemini::PRAZO_PROCESSO_STREAM ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
 		}
 
 		// Compressão: a causa nº 1 de streaming que não flui.
@@ -624,8 +633,13 @@ class Livia_Rest {
 			@apache_setenv( 'dont-vary', '1' );       // phpcs:ignore WordPress.PHP.NoSilencedErrors
 		}
 
+		// Descarta, não despeja. O que estiver nos buffers a esta altura é
+		// lixo de outro código — um aviso do PHP com WP_DEBUG_DISPLAY, um
+		// espaço depois da tag de fechamento de um tema. Despejado, sairia antes dos
+		// cabeçalhos: a resposta iria como JSON, o widget não reconheceria o
+		// stream, e a cota já estaria gasta.
 		while ( ob_get_level() > 0 ) {
-			if ( ! @ob_end_flush() ) {                // phpcs:ignore WordPress.PHP.NoSilencedErrors
+			if ( ! @ob_end_clean() ) {                // phpcs:ignore WordPress.PHP.NoSilencedErrors
 				break; // buffer não removível: insistir daria laço infinito
 			}
 		}
@@ -645,6 +659,26 @@ class Livia_Rest {
 		// juntar alguns KB. Linha iniciada por ":" é comentário no protocolo SSE
 		// — o navegador descarta, e o buffer do proxy estoura antes da resposta.
 		echo ': ' . str_repeat( ' ', 2048 ) . "\n\n";
+		flush();
+	}
+
+	/**
+	 * Sinal de vida enquanto o modelo pensa.
+	 *
+	 * Um comentário SSE (linha que começa com ":") a cada poucos segundos. O
+	 * navegador descarta, mas fica sabendo que o servidor está de pé — e é o
+	 * que deixa o widget distinguir "está demorando" de "caiu", em vez de
+	 * esperar para sempre. De quebra, mantém aberto proxy que derruba
+	 * conexão ociosa.
+	 */
+	public static function batimento() {
+		static $ultimo = 0;
+		$agora = microtime( true );
+		if ( $agora - $ultimo < 4 ) {
+			return;
+		}
+		$ultimo = $agora;
+		echo ": ping\n\n";
 		flush();
 	}
 
@@ -694,7 +728,8 @@ class Livia_Rest {
 					self::evento( 'pedaco', array( 't' => $liberado ) );
 				}
 				return true;
-			}
+			},
+			array( 'batimento' => array( __CLASS__, 'batimento' ) )
 		);
 
 		$uso = ( is_array( $saida ) && isset( $saida['uso'] ) ) ? $saida['uso'] : array();

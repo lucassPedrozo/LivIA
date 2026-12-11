@@ -33,6 +33,21 @@
 	--livia-linha: #e7ebef;
 	--livia-balao-dela: #f2f4f7;
 
+	/* A cor da marca em dois tons de apoio: um véu dela para superfícies que
+	   se pode tocar (sugestões, promessas) e uma versão funda para texto em
+	   cima desse véu, que precisa de contraste de leitura. */
+	--livia-cor-suave: color-mix(in srgb, var(--livia-cor) 7%, #ffffff);
+	--livia-cor-funda: color-mix(in srgb, var(--livia-cor) 80%, #000000);
+
+	/* "Presente agora": o mesmo verde em todo lugar. */
+	--livia-online: #22c55e;
+
+	/* Falha do sistema: âmbar, não vermelho. Vermelho diz "você errou", e
+	   quem errou não foi a pessoa. */
+	--livia-aviso: #a35c07;
+	--livia-aviso-fundo: #fdf7ee;
+	--livia-aviso-borda: #f1dfc0;
+
 	/* Sombra em camadas: uma rasa que cola o elemento na página e uma larga e
 	   fraca que dá a altura. Uma sombra só, grande, sai borrada. */
 	--livia-sombra:
@@ -136,17 +151,18 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	gap: 9px;
-	min-width: 52px;
-	height: 52px;
-	padding: 0 22px 0 19px;
+	gap: 12px;
+	min-width: 60px;
+	height: 62px;
+	padding: 0 26px 0 9px;
 	border: 0;
 	border-radius: 999px;
 	font: inherit;
-	font-size: 14.5px;
-	font-weight: 600;
+	font-size: 16px;
+	font-weight: 650;
 	letter-spacing: -.005em;
 	white-space: nowrap;
+	text-align: left;
 
 	/* A cor chapada vem ANTES do degradê de propósito. O Elementor tem uma
 	   regra de carregamento preguiçoso que apaga `background-image` com
@@ -161,38 +177,111 @@
 		);
 	color: var(--livia-cor-texto);
 	cursor: pointer;
+	/* A sombra larga é tingida da marca: em vez de uma mancha cinza, o botão
+	   ganha um halo da própria cor e descola do formulário claro atrás. */
 	box-shadow:
-		inset 0 1px 0 rgba(255, 255, 255, .16),
-		0 2px 6px rgba(16, 30, 45, .18),
-		0 10px 24px rgba(16, 30, 45, .16);
-	transition: transform .16s ease, box-shadow .16s ease;
+		inset 0 1px 0 rgba(255, 255, 255, .18),
+		0 2px 6px rgba(16, 30, 45, .2),
+		0 12px 28px color-mix(in srgb, var(--livia-cor) 38%, transparent);
+	transition: transform .18s cubic-bezier(.2, .8, .3, 1), box-shadow .18s ease;
+	/* backwards, não both: preso no fim, o transform da animação ganharia do
+	   :hover e o botão deixaria de responder ao mouse. */
+	animation: livia-chega .5s cubic-bezier(.2, .8, .3, 1) .3s backwards;
+}
+
+/* Ele chega, em vez de já estar lá: subir do rodapé é o primeiro movimento
+   da página, e é o que faz o olho registrar que ali tem alguma coisa. */
+@keyframes livia-chega {
+	from { opacity: 0; transform: translateY(14px) scale(.94); }
+	to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/**
+ * As ondas do chamado, saindo da pílula.
+ *
+ * Um anel da cor da marca que cresce e some, três vezes. A classe é posta e
+ * tirada pelo JavaScript, que decide quando chamar (na chegada e com o
+ * convite) e quando nunca mais (depois de aberto).
+ */
+.livia-raiz .livia-bolha::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	pointer-events: none;
+	opacity: 0;
+}
+
+.livia-raiz.livia-chamando .livia-bolha::after {
+	animation: livia-onda 1.9s cubic-bezier(.2, .7, .3, 1) 1.2s 3;
+}
+
+@keyframes livia-onda {
+	0%   { opacity: 1; box-shadow: 0 0 0 0 color-mix(in srgb, var(--livia-cor) 55%, transparent); }
+	100% { opacity: 1; box-shadow: 0 0 0 18px color-mix(in srgb, var(--livia-cor) 0%, transparent); }
 }
 
 /* Sem rótulo configurado ele volta a ser redondo, e continua certo. */
 .livia-raiz .livia-bolha:not(:has(.livia-rotulo)) {
-	width: 56px;
-	height: 56px;
+	width: 60px;
+	height: 60px;
 	padding: 0;
 	gap: 0;
 }
 
 .livia-raiz .livia-bolha:hover {
-	transform: translateY(-1px);
+	transform: translateY(-2px);
 	box-shadow:
-		0 3px 8px rgba(16, 30, 45, .2),
-		0 14px 30px rgba(16, 30, 45, .2);
+		inset 0 1px 0 rgba(255, 255, 255, .18),
+		0 4px 10px rgba(16, 30, 45, .22),
+		0 18px 36px color-mix(in srgb, var(--livia-cor) 46%, transparent);
 }
 
 .livia-raiz .livia-bolha:active {
 	transform: translateY(0);
 }
 
+/* O disco do ícone, dentro da pílula: dá ao botão um "rosto" e um lugar
+   certo para o pontinho de presença. */
+.livia-raiz .livia-bolha-icone {
+	position: relative;
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	border-radius: 50%;
+	background: rgba(255, 255, 255, .17);
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22);
+}
+
 .livia-raiz .livia-bolha svg {
-	width: 21px;
-	height: 21px;
+	width: 22px;
+	height: 22px;
 	display: block;
 	flex: none;
+}
+
+.livia-raiz .livia-bolha .livia-icone-chat {
 	fill: currentColor;
+}
+
+/* Sem rótulo, o próprio botão já é o disco. */
+.livia-raiz .livia-bolha:not(:has(.livia-rotulo)) .livia-bolha-icone {
+	background: none;
+	box-shadow: none;
+}
+
+.livia-raiz .livia-bolha:not(:has(.livia-rotulo)) svg {
+	width: 24px;
+	height: 24px;
+}
+
+.livia-raiz .livia-rotulo-bloco {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
 }
 
 .livia-raiz .livia-rotulo {
@@ -203,6 +292,15 @@
 	letter-spacing: 0;
 }
 
+.livia-raiz .livia-rotulo-sub {
+	display: block;
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1.1;
+	letter-spacing: 0;
+	color: color-mix(in srgb, var(--livia-cor-texto) 82%, transparent);
+}
+
 /* Os dois ícones sobrepostos: a troca não mexe no tamanho do botão. */
 .livia-raiz .livia-bolha .livia-icone-fechar { display: none; }
 .livia-raiz.livia-aberta .livia-bolha .livia-icone-chat { display: none; }
@@ -211,69 +309,112 @@
 /**
  * Pontinho de "tem gente do outro lado".
  *
- * Numa pílula ele não pode morar no canto de cima à direita: ali cai no meio do
- * arredondamento e fica cortado pela metade. Fica sobre o ícone, que é onde o
- * olho já está quando lê o botão.
+ * No canto de baixo do disco do ícone, como o status de um avatar em qualquer
+ * mensageiro. Antes ele flutuava sobre o desenho do balão, cortando o traço,
+ * e parecia mais defeito do que sinal.
  */
 .livia-raiz .livia-presenca {
 	position: absolute;
-	top: 8px;
-	left: 27px;
-	width: 10px;
-	height: 10px;
+	right: 0;
+	bottom: 0;
+	width: 12px;
+	height: 12px;
 	border-radius: 50%;
-	background: #35c05a;
-	box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--livia-cor) 94%, #000000);
+	background: var(--livia-online);
+	box-shadow: 0 0 0 2.5px var(--livia-cor);
 }
 
-/* Sem rótulo o botão volta a ser redondo, e o pontinho volta para o canto. */
+/* Sem rótulo o disco ocupa o botão inteiro: o pontinho vai para a borda. */
 .livia-raiz .livia-bolha:not(:has(.livia-rotulo)) .livia-presenca {
-	top: 4px;
-	left: auto;
-	right: 4px;
+	right: -6px;
+	bottom: -6px;
 }
 
 /* ---------------------------------------------------------------- convite */
 
+/**
+ * O convite: um recado assinado.
+ *
+ * Era uma caixa branca com uma frase solta — podia ser de qualquer um. Com o
+ * rosto, o nome e o estúdio em cima, vira o que é: a atendente do estúdio
+ * oferecendo ajuda. O canto de baixo à esquerda quase reto aponta para o botão
+ * de onde ela fala.
+ */
 .livia-raiz .livia-convite {
 	pointer-events: auto;
 	position: absolute;
 	left: 2px;
-	bottom: 70px;
-	width: 244px;
-	padding: 13px 34px 13px 15px;
+	bottom: 78px;
+	width: 272px;
+	padding: 13px 38px 14px 14px;
 	background: var(--livia-fundo);
 	border: 1px solid var(--livia-linha);
-	border-radius: 14px 14px 14px 4px;
+	border-radius: 16px 16px 16px 5px;
 	box-shadow: var(--livia-sombra);
-	font-size: 13.5px;
-	line-height: 1.45;
-	color: var(--livia-tinta-media);
 	cursor: pointer;
 	animation: livia-sobe .3s cubic-bezier(.2, .8, .3, 1) both;
+	transition: border-color .15s ease, transform .15s ease;
 }
 
 .livia-raiz .livia-convite:hover {
-	border-color: #d6dde4;
+	border-color: color-mix(in srgb, var(--livia-cor) 28%, var(--livia-linha));
+	transform: translateY(-1px);
+}
+
+.livia-raiz .livia-convite-quem {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+}
+
+.livia-raiz .livia-convite-quem > span:last-child {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	line-height: 1.25;
+}
+
+.livia-raiz .livia-convite-quem b {
+	font-size: 13px;
+	font-weight: 650;
+	color: var(--livia-tinta);
+}
+
+.livia-raiz .livia-convite-quem small {
+	font-size: 11.5px;
+	color: var(--livia-tinta-media);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.livia-raiz .livia-convite-texto {
+	margin: 9px 0 0;
+	font-size: 13.5px;
+	line-height: 1.45;
+	color: var(--livia-tinta);
 }
 
 .livia-raiz .livia-convite-x {
 	position: absolute;
-	top: 5px;
-	right: 5px;
+	top: 8px;
+	right: 8px;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	width: 22px;
-	height: 22px;
+	width: 26px;
+	height: 26px;
 	padding: 0;
 	border: 0;
 	background: none;
 	color: var(--livia-tinta-fraca);
-	font-size: 15px;
-	line-height: 1;
 	cursor: pointer;
-	border-radius: 6px;
+	border-radius: 7px;
+}
+
+.livia-raiz .livia-convite-x svg {
+	width: 14px;
+	height: 14px;
 }
 
 .livia-raiz .livia-convite-x:hover {
@@ -384,8 +525,8 @@ body.admin-bar .livia-raiz .livia-janela {
 .livia-raiz .livia-topo {
 	display: flex;
 	align-items: center;
-	gap: 11px;
-	padding: 13px 14px 13px 16px;
+	gap: 12px;
+	padding: 14px 14px 14px 18px;
 	color: var(--livia-cor-texto);
 	flex: none;
 
@@ -407,18 +548,93 @@ body.admin-bar .livia-raiz .livia-janela {
 	z-index: 1;
 }
 
-.livia-raiz .livia-avatar {
+/**
+ * O rosto dela, em todos os tamanhos.
+ *
+ * Um degradê de três paradas na diagonal dá volume ao disco sem virar
+ * enfeite: luz em cima à esquerda, a cor da marca no meio, sombra embaixo. A
+ * cor sólida embaixo é a mesma garantia da bolha contra tema que apaga
+ * `background-image`.
+ */
+.livia-raiz .livia-rosto {
+	--livia-anel: var(--livia-fundo);
+	position: relative;
 	flex: none;
-	width: 34px;
-	height: 34px;
-	border-radius: 50%;
-	background: rgba(255, 255, 255, .16);
-	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18);
-	display: flex;
+	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	font-weight: 600;
-	font-size: 14px;
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+	background-color: var(--livia-cor);
+	background-image:
+		linear-gradient(
+			145deg,
+			color-mix(in srgb, var(--livia-cor) 72%, #ffffff) 0%,
+			var(--livia-cor) 52%,
+			color-mix(in srgb, var(--livia-cor) 82%, #000000) 100%
+		);
+	box-shadow:
+		inset 0 0 0 1px rgba(255, 255, 255, .14),
+		0 1px 2px rgba(16, 30, 45, .14);
+	color: var(--livia-cor-texto);
+	font-size: 13px;
+	font-weight: 650;
+	line-height: 1;
+	letter-spacing: -.02em;
+}
+
+.livia-raiz .livia-rosto-letra {
+	display: block;
+	/* A inicial maiúscula fica pesada embaixo no centro geométrico; meio pixel
+	   para cima e ela parece centrada. */
+	transform: translateY(-.5px);
+}
+
+.livia-raiz .livia-online {
+	position: absolute;
+	right: -1px;
+	bottom: -1px;
+	width: 28%;
+	height: 28%;
+	min-width: 8px;
+	min-height: 8px;
+	border-radius: 50%;
+	background: var(--livia-online);
+	box-shadow: 0 0 0 2px var(--livia-anel);
+}
+
+/* No cabeçalho o disco está sobre a cor da marca: vira vidro claro. */
+.livia-raiz .livia-rosto-topo {
+	--livia-anel: var(--livia-cor);
+	width: 38px;
+	height: 38px;
+	font-size: 16px;
+	background-color: rgba(255, 255, 255, .17);
+	background-image: none;
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .26);
+}
+
+.livia-raiz .livia-rosto-grande {
+	width: 60px;
+	height: 60px;
+	font-size: 25px;
+	box-shadow:
+		inset 0 0 0 1px rgba(255, 255, 255, .16),
+		0 2px 4px rgba(16, 30, 45, .1),
+		0 8px 20px color-mix(in srgb, var(--livia-cor) 22%, transparent);
+}
+
+.livia-raiz .livia-rosto-grande .livia-online {
+	right: 1px;
+	bottom: 1px;
+	box-shadow: 0 0 0 3px var(--livia-anel);
+}
+
+.livia-raiz .livia-rosto-mini {
+	width: 26px;
+	height: 26px;
+	font-size: 11.5px;
 }
 
 .livia-raiz .livia-quem {
@@ -430,10 +646,10 @@ body.admin-bar .livia-raiz .livia-janela {
 }
 
 .livia-raiz .livia-nome {
-	font-weight: 600;
-	font-size: 14.5px;
+	font-weight: 650;
+	font-size: 15px;
 	line-height: 1.2;
-	letter-spacing: -.01em;
+	letter-spacing: -.012em;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -442,18 +658,25 @@ body.admin-bar .livia-raiz .livia-janela {
 .livia-raiz .livia-estado {
 	display: flex;
 	align-items: center;
-	gap: 5px;
-	font-size: 11.5px;
+	min-width: 0;
+	font-size: 12px;
 	line-height: 1.3;
-	opacity: .82;
+	/* Branco a 80% e não cinza: texto secundário sobre cor sai da própria
+	   cor, ou vira uma mancha suja. */
+	color: color-mix(in srgb, var(--livia-cor-texto) 80%, transparent);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
-.livia-raiz .livia-estado i {
+.livia-raiz .livia-sep {
 	flex: none;
-	width: 6px;
-	height: 6px;
+	width: 3px;
+	height: 3px;
+	margin: 0 7px;
 	border-radius: 50%;
-	background: #6fe092;
+	background: currentColor;
+	opacity: .7;
 }
 
 .livia-raiz .livia-fechar {
@@ -461,22 +684,22 @@ body.admin-bar .livia-raiz .livia-janela {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	width: 30px;
-	height: 30px;
+	width: 36px;
+	height: 36px;
+	margin-right: -4px;
 	padding: 0;
 	border: 0;
-	border-radius: 8px;
+	border-radius: 10px;
 	background: none;
 	color: inherit;
 	cursor: pointer;
-	opacity: .75;
+	opacity: .8;
 	transition: background .14s ease, opacity .14s ease;
 }
 
 .livia-raiz .livia-fechar svg {
-	width: 13px;
-	height: 13px;
-	fill: currentColor;
+	width: 18px;
+	height: 18px;
 }
 
 .livia-raiz .livia-fechar:hover {
@@ -521,6 +744,73 @@ body.admin-bar .livia-raiz .livia-janela {
 	background: #b9c2cc;
 }
 
+/**
+ * A apresentação, no topo da conversa.
+ *
+ * Centrada e sem moldura: é o "quem sou eu" antes da primeira fala, não mais
+ * um balão. As promessas ganham um fundo tingido da marca porque são a parte
+ * que a pessoa precisa ler — o resto se entende de relance.
+ */
+.livia-raiz .livia-apresentacao {
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+	padding: 8px 4px 22px;
+	margin-bottom: 18px;
+	border-bottom: 1px solid var(--livia-linha);
+}
+
+.livia-raiz .livia-ap-nome {
+	margin: 12px 0 0;
+	font-size: 17px;
+	font-weight: 650;
+	line-height: 1.2;
+	letter-spacing: -.015em;
+	color: var(--livia-tinta);
+}
+
+.livia-raiz .livia-ap-org {
+	margin: 4px 0 0;
+	font-size: 13px;
+	line-height: 1.35;
+	color: var(--livia-tinta-media);
+}
+
+.livia-raiz .livia-promessas {
+	list-style: none;
+	display: grid;
+	gap: 8px;
+	width: 100%;
+	max-width: 320px;
+	margin: 16px 0 0;
+	padding: 12px 14px;
+	border-radius: 12px;
+	background: var(--livia-cor-suave);
+	text-align: left;
+}
+
+.livia-raiz .livia-promessas li {
+	display: flex;
+	align-items: flex-start;
+	gap: 9px;
+	margin: 0;
+	padding: 0;
+	font-size: 13px;
+	line-height: 1.4;
+	color: var(--livia-tinta);
+}
+
+.livia-raiz .livia-promessas svg {
+	flex: none;
+	width: 15px;
+	height: 15px;
+	margin-top: 1.5px;
+	color: var(--livia-cor);
+	stroke-width: 2.6;
+}
+
 .livia-raiz .livia-linha {
 	display: flex;
 	align-items: flex-start;
@@ -541,17 +831,9 @@ body.admin-bar .livia-raiz .livia-janela {
 
 .livia-raiz .livia-mini {
 	flex: none;
-	width: 26px;
-	height: 26px;
-	margin-top: 1px;
-	border-radius: 50%;
-	background: var(--livia-cor);
-	color: var(--livia-cor-texto);
 	display: flex;
-	align-items: center;
-	justify-content: center;
-	font-size: 11px;
-	font-weight: 600;
+	width: 26px;
+	margin-top: 2px;
 }
 
 /* Invisível, mas ocupa o lugar: mantém os balões alinhados quando a mesma
@@ -668,23 +950,46 @@ body.admin-bar .livia-raiz .livia-janela {
  * peso visual. Preenchidas, param de parecer mensagem e passam a parecer o que
  * são: coisas em que dá para tocar.
  */
+/*
+ * Tingidas, e não chapadas. Chapadas na cor da marca elas tinham a mesma cara
+ * do balão do cliente — pareciam perguntas que ele já tinha feito. A seta diz
+ * o que acontece no toque: a pergunta vai.
+ */
 .livia-raiz .livia-sugestao {
-	padding: 8px 14px;
-	border: 0;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	max-width: 100%;
+	padding: 7px 10px 7px 13px;
+	border: 1px solid color-mix(in srgb, var(--livia-cor) 22%, #ffffff);
 	border-radius: 999px;
-	background: var(--livia-cor);
-	color: var(--livia-cor-texto);
+	background: var(--livia-cor-suave);
+	color: var(--livia-cor-funda);
 	font: inherit;
 	font-size: 13px;
-	font-weight: 500;
+	font-weight: 550;
 	line-height: 1.3;
 	text-align: left;
 	cursor: pointer;
-	transition: background .13s ease, transform .1s ease;
+	transition: background .13s ease, border-color .13s ease, transform .1s ease;
+}
+
+.livia-raiz .livia-sugestao svg {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	opacity: .65;
+	transition: transform .16s cubic-bezier(.2, .8, .3, 1), opacity .13s ease;
 }
 
 .livia-raiz .livia-sugestao:hover {
-	background: color-mix(in srgb, var(--livia-cor) 86%, #000000);
+	background: color-mix(in srgb, var(--livia-cor) 13%, #ffffff);
+	border-color: color-mix(in srgb, var(--livia-cor) 40%, #ffffff);
+}
+
+.livia-raiz .livia-sugestao:hover svg {
+	opacity: 1;
+	transform: translateX(2px);
 }
 
 .livia-raiz .livia-sugestao:active {
@@ -748,7 +1053,6 @@ body.admin-bar .livia-raiz .livia-janela {
 .livia-raiz .livia-polegar svg {
 	width: 15px;
 	height: 15px;
-	fill: currentColor;
 }
 
 .livia-raiz .livia-polegar:hover {
@@ -779,24 +1083,86 @@ body.admin-bar .livia-raiz .livia-janela {
 
 /* ------------------------------------------------------ tentar de novo */
 
-.livia-raiz .livia-balao-erro {
-	background: color-mix(in srgb, #b32d2e 6%, var(--livia-balao-dela));
-	box-shadow: inset 2px 0 0 color-mix(in srgb, #b32d2e 45%, #ffffff);
+/**
+ * Falha do sistema: o mesmo balão, com ícone e um tom âmbar.
+ *
+ * Era rosado com uma faixa vermelha na borda — o vocabulário de "você errou o
+ * formulário". Aqui quem falhou foi o sistema, e o que a pessoa precisa é
+ * saber o que aconteceu e o que fazer, sem susto.
+ */
+.livia-raiz .livia-balao-aviso {
+	display: flex;
+	align-items: flex-start;
+	gap: 9px;
+	background: var(--livia-aviso-fundo);
+	box-shadow: inset 0 0 0 1px var(--livia-aviso-borda);
+}
+
+.livia-raiz .livia-balao-aviso > svg {
+	flex: none;
+	width: 17px;
+	height: 17px;
+	margin-top: 2px;
+	color: var(--livia-aviso);
+}
+
+.livia-raiz .livia-aviso-texto {
+	min-width: 0;
+}
+
+.livia-raiz .livia-aviso-texto p + p {
+	margin-top: .45em;
+	color: var(--livia-tinta-media);
+}
+
+.livia-raiz .livia-acoes {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 8px;
+	margin-top: 8px;
 }
 
 .livia-raiz .livia-tentar {
-	align-self: flex-start;
-	margin-top: 6px;
-	padding: 6px 13px;
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	padding: 7px 15px 7px 12px;
 	border: 1px solid color-mix(in srgb, var(--livia-cor) 32%, #ffffff);
-	border-radius: 16px;
+	border-radius: 999px;
 	background: var(--livia-fundo);
-	color: color-mix(in srgb, var(--livia-cor) 88%, #000000);
+	color: var(--livia-cor-funda);
 	font: inherit;
 	font-size: 13px;
-	font-weight: 500;
+	font-weight: 550;
 	cursor: pointer;
+	box-shadow: 0 1px 2px rgba(16, 30, 45, .06);
 	transition: background .13s ease, border-color .13s ease, transform .1s ease;
+}
+
+.livia-raiz .livia-tentar svg {
+	flex: none;
+	width: 15px;
+	height: 15px;
+}
+
+/* A saída humana, embaixo do botão: discreta, mas legível inteira. */
+.livia-raiz .livia-humano {
+	display: flex;
+	align-items: flex-start;
+	gap: 7px;
+	margin: 0 2px;
+	font-size: 12.5px;
+	line-height: 1.4;
+	color: var(--livia-tinta-media);
+}
+
+.livia-raiz .livia-humano svg {
+	flex: none;
+	width: 15px;
+	height: 15px;
+	margin-top: 1px;
+	color: var(--livia-tinta-fraca);
 }
 
 .livia-raiz .livia-tentar:hover:not(:disabled) {
@@ -839,15 +1205,14 @@ body.admin-bar .livia-raiz .livia-janela {
 	28%           { transform: translateY(-4px); opacity: .95; }
 }
 
-/* Recado do sistema, no meio da conversa: "ainda estou verificando". */
-.livia-raiz .livia-nota {
-	align-self: center;
-	max-width: 84%;
-	margin: 8px 0 2px;
-	font-size: 11.5px;
-	line-height: 1.4;
-	color: var(--livia-tinta-fraca);
-	text-align: center;
+/* A linha embaixo dos pontinhos quando a espera passa do normal: "conferindo
+   nas orientações", depois "continuo aqui". Colada na espera a que se refere. */
+.livia-raiz .livia-legenda {
+	margin: 6px 2px 0;
+	font-size: 12px;
+	line-height: 1.35;
+	color: var(--livia-tinta-media);
+	animation: livia-sobe .25s ease both;
 }
 
 /* --------------------------------------------------------------- entrada */
@@ -868,15 +1233,16 @@ body.admin-bar .livia-raiz .livia-janela {
 .livia-raiz .livia-campo {
 	flex: 1;
 	min-width: 0;
-	height: 38px;
+	height: 40px;
 	max-height: 104px;
-	padding: 9px 14px;
+	padding: 10px 15px;
 	border: 1px solid var(--livia-linha);
-	border-radius: 19px;
+	border-radius: 20px;
 	font: inherit;
 	font-size: 14px;
 	line-height: 1.43;
 	color: var(--livia-tinta);
+	caret-color: var(--livia-cor);
 	background: #f7f9fb;
 	resize: none;
 
@@ -906,8 +1272,8 @@ body.admin-bar .livia-raiz .livia-janela {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	width: 38px;
-	height: 38px;
+	width: 40px;
+	height: 40px;
 	padding: 0;
 	border: 0;
 	border-radius: 50%;
@@ -946,6 +1312,20 @@ body.admin-bar .livia-raiz .livia-janela {
 	font-size: 10.5px;
 	line-height: 1.4;
 	color: var(--livia-tinta-fraca);
+}
+
+/* ------------------------------------------------- superfícies do navegador */
+
+/* Seleção de texto na cor da marca, não no azul do sistema: quem copia um
+   trecho da resposta para colar no formulário vê o widget, não o navegador. */
+.livia-raiz ::selection {
+	background: color-mix(in srgb, var(--livia-cor) 22%, transparent);
+	color: inherit;
+}
+
+.livia-raiz .livia-de-cliente .livia-balao ::selection {
+	background: rgba(255, 255, 255, .32);
+	color: var(--livia-cor-texto);
 }
 
 /* ------------------------------------------------------------ acesso/foco */
@@ -998,14 +1378,50 @@ body.admin-bar .livia-raiz .livia-janela {
 		max-width: 86%;
 	}
 
+	/* Texto de leitura um ponto acima no celular: a tela é menor, mas fica
+	   mais longe do olho do que se pensa, e é ali que a maioria lê. */
+	.livia-raiz .livia-janela {
+		font-size: 15px;
+	}
+
+	/* Abaixo de 16px o Safari do iPhone dá zoom na página inteira ao tocar no
+	   campo — e não desfaz. Era o detalhe mais "amador" no celular. */
+	.livia-raiz .livia-campo {
+		height: 44px;
+		padding: 11px 16px;
+		border-radius: 22px;
+		font-size: 16px;
+		line-height: 1.35;
+	}
+
+	.livia-raiz .livia-enviar {
+		width: 44px;
+		height: 44px;
+	}
+
+	.livia-raiz .livia-fechar {
+		width: 42px;
+		height: 42px;
+	}
+
 	.livia-raiz .livia-convite {
-		width: 224px;
+		width: min(272px, calc(100vw - 40px));
 	}
 
 	.livia-raiz .livia-bolha {
-		height: 48px;
-		padding: 0 18px 0 16px;
-		font-size: 14px;
+		height: 58px;
+		padding: 0 22px 0 8px;
+		gap: 11px;
+		font-size: 15.5px;
+	}
+
+	.livia-raiz .livia-bolha-icone {
+		width: 42px;
+		height: 42px;
+	}
+
+	.livia-raiz .livia-convite {
+		bottom: 72px;
 	}
 
 	.livia-raiz .livia-opiniao {
@@ -1025,12 +1441,21 @@ body.admin-bar .livia-raiz .livia-janela {
 	}
 
 	.livia-raiz .livia-tentar {
-		padding: 10px 16px;
+		padding: 10px 18px 10px 14px;
 		font-size: 14px;
 	}
 
 	.livia-raiz .livia-sugestao {
-		padding: 10px 14px;
+		padding: 10px 12px 10px 15px;
+		font-size: 14px;
+	}
+
+	.livia-raiz .livia-promessas li,
+	.livia-raiz .livia-humano {
+		font-size: 14px;
+	}
+
+	.livia-raiz .livia-ap-org {
 		font-size: 14px;
 	}
 }
@@ -1056,6 +1481,11 @@ body.admin-bar .livia-raiz .livia-janela {
 		transform: none;
 	}
 
+	.livia-raiz .livia-bolha,
+	.livia-raiz.livia-chamando .livia-bolha::after {
+		animation: none;
+	}
+
 	/* Os pontinhos ficam, parados: são o sinal de "estou respondendo", e sem
 	   eles a espera vira tela morta. */
 	.livia-raiz .livia-digitando span {
@@ -1070,8 +1500,20 @@ body.admin-bar .livia-raiz .livia-janela {
 
 	.livia-raiz .livia-opiniao,
 	.livia-raiz .livia-polegar,
-	.livia-raiz .livia-tentar {
+	.livia-raiz .livia-tentar,
+	.livia-raiz .livia-sugestao,
+	.livia-raiz .livia-sugestao svg,
+	.livia-raiz .livia-convite {
 		transition: none;
+	}
+
+	.livia-raiz .livia-legenda {
+		animation: none;
+	}
+
+	.livia-raiz .livia-sugestao:hover svg,
+	.livia-raiz .livia-convite:hover {
+		transform: none;
 	}
 
 	.livia-raiz .livia-tentar:active:not(:disabled) {

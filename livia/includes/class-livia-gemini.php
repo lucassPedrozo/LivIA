@@ -39,6 +39,22 @@ class Livia_Gemini {
 	/** Prazo total, somando tentativas e recuos. Segura o processo do servidor. */
 	const PRAZO_TOTAL = 32;
 
+	/**
+	 * Teto de UM stream, do primeiro ao último byte.
+	 *
+	 * No streaming o TIMEOUT não pode ser o prazo da transferência inteira:
+	 * uma resposta que está chegando, palavra por palavra, já está dando sinal
+	 * de vida. Com o corte em 15 s a resposta longa morria no meio da frase —
+	 * justo a que estava funcionando —, e o cliente via o texto sumir e virar
+	 * "a conexão falhou". O que mede travamento no stream é SILÊNCIO (o
+	 * TIMEOUT, via LOW_SPEED); este número é só o teto para não prender o
+	 * processo do PHP-FPM para sempre.
+	 */
+	const PRAZO_STREAM = 45;
+
+	/** Quanto o processo do servidor pode durar numa conversa em streaming. */
+	const PRAZO_PROCESSO_STREAM = 90;
+
 	const TENTATIVAS = 3;
 
 	/**
@@ -136,11 +152,18 @@ class Livia_Gemini {
 	 * Devolve as opções com a chave 'cache' preenchida, ou intactas. Falha em
 	 * cachear nunca impede a resposta: o pior caso é gastar os tokens de sempre.
 	 */
-	private static function com_cache( $instrucao, array $opcoes ) {
+	private static function com_cache( $instrucao, array $opcoes, $modelo ) {
 		if ( isset( $opcoes['cache'] ) ) {
 			return $opcoes;
 		}
-		$nome = Livia_Cache::nome( $instrucao, Livia_Config::modelo() );
+		// Cache de contexto pertence a UM modelo. Mandar o do principal para a
+		// reserva faz a API recusar com 400 — que era lido como "chave
+		// inválida" e disparava alerta falso, bem na hora em que o principal
+		// estava sem cota. A reserva atende pouco e por pouco tempo: vai sem.
+		if ( $modelo !== Livia_Config::modelo() ) {
+			return $opcoes;
+		}
+		$nome = Livia_Cache::nome( $instrucao, $modelo );
 		if ( $nome ) {
 			$opcoes['cache'] = $nome;
 		}
@@ -216,7 +239,7 @@ class Livia_Gemini {
 			return $curto;
 		}
 
-		$opcoes = self::com_cache( $instrucao, $opcoes );
+		$opcoes = self::com_cache( $instrucao, $opcoes, $modelo );
 		$url    = self::ENDPOINT . '/models/' . rawurlencode( $modelo ) . ':generateContent';
 		$corpo  = wp_json_encode( self::corpo( $instrucao, $historico, $opcoes ) );
 
@@ -308,8 +331,40 @@ class Livia_Gemini {
 		$cadeia = Livia_Modelos::cadeia();
 		$ultimo = null;
 
+		$limite = microtime( true ) + self::PRAZO_STREAM;
+
 		foreach ( $cadeia as $posicao => $modelo ) {
-			$resultado = self::stream_com( $modelo, $instrucao, $historico, $ao_pedaco, $opcoes, $chave );
+			$tentativa = 0;
+			do {
+				// Repetir só é seguro enquanto nenhum texto saiu: depois do
+				// primeiro pedaço, a trava e a tela já viram parte da resposta,
+				// e começar de novo escreveria a mesma frase duas vezes.
+				$emitiu    = false;
+				$resultado = self::stream_com(
+					$modelo,
+					$instrucao,
+					$historico,
+					function ( $pedaco ) use ( &$emitiu, $ao_pedaco ) {
+						$emitiu = true;
+						return call_user_func( $ao_pedaco, $pedaco );
+					},
+					$opcoes,
+					$chave
+				);
+
+				$repetir = is_wp_error( $resultado )
+					&& ! $emitiu
+					&& ++$tentativa < 2
+					&& self::vale_repetir_stream( $resultado->get_error_code() )
+					&& microtime( true ) + 1 < $limite;
+
+				// 503 "overloaded" e rede que piscou são passageiros na maior
+				// parte das vezes — e era isto que o caminho sem streaming já
+				// fazia e o streaming, o caminho principal, não.
+				if ( $repetir ) {
+					usleep( 600000 + wp_rand( 0, 400000 ) );
+				}
+			} while ( $repetir );
 
 			if ( ! is_wp_error( $resultado ) ) {
 				$resultado['modelo'] = $modelo;
@@ -331,13 +386,25 @@ class Livia_Gemini {
 		return $ultimo ? $ultimo : new WP_Error( 'sem_texto', 'A API não devolveu conteúdo.' );
 	}
 
+	/** Falhas de stream que costumam passar sozinhas em um segundo. */
+	public static function vale_repetir_stream( $codigo ) {
+		return in_array( (string) $codigo, array( 'conexao', 'indisponivel' ), true );
+	}
+
 	/**
 	 * Um stream com UM modelo.
 	 *
 	 * @return array|WP_Error
 	 */
 	private static function stream_com( $modelo, $instrucao, array $historico, callable $ao_pedaco, array $opcoes, $chave ) {
-		$opcoes = self::com_cache( $instrucao, $opcoes );
+		$opcoes = self::com_cache( $instrucao, $opcoes, $modelo );
+
+		// Quem chama pode querer saber que ainda estamos esperando — é o que
+		// deixa o servidor mandar um sinal de vida ao navegador enquanto o
+		// modelo pensa, em vez de silêncio que proxy e cliente leem como queda.
+		$batimento = ( isset( $opcoes['batimento'] ) && is_callable( $opcoes['batimento'] ) )
+			? $opcoes['batimento']
+			: null;
 
 		$url = self::ENDPOINT . '/models/' . rawurlencode( $modelo )
 			. ':streamGenerateContent?alt=sse';
@@ -361,9 +428,21 @@ class Livia_Gemini {
 					'Accept: text/event-stream',
 					'X-goog-api-key: ' . $chave,
 				),
-				CURLOPT_TIMEOUT        => self::TIMEOUT,
-				CURLOPT_CONNECTTIMEOUT => 8,
-				CURLOPT_RETURNTRANSFER => false,
+				// Silêncio de TIMEOUT segundos derruba; fala contínua, não.
+				CURLOPT_TIMEOUT         => self::PRAZO_STREAM,
+				CURLOPT_LOW_SPEED_LIMIT => 1,
+				CURLOPT_LOW_SPEED_TIME  => self::TIMEOUT,
+				CURLOPT_CONNECTTIMEOUT  => 8,
+				CURLOPT_RETURNTRANSFER  => false,
+				// O progresso do cURL é chamado várias vezes por segundo mesmo
+				// sem dado nenhum chegando: é o relógio do batimento.
+				CURLOPT_NOPROGRESS      => null === $batimento,
+				CURLOPT_PROGRESSFUNCTION => function () use ( $batimento ) {
+					if ( $batimento ) {
+						call_user_func( $batimento );
+					}
+					return 0; // qualquer outra coisa aborta a transferência
+				},
 				CURLOPT_WRITEFUNCTION  => function ( $recurso, $bytes ) use (
 					&$leitor, &$uso, &$finish, &$bloqueio, &$texto, &$erro_http, &$abortado, $ao_pedaco
 				) {
@@ -453,6 +532,11 @@ class Livia_Gemini {
 
 		if ( 429 === $codigo ) {
 			return new WP_Error( 'cota', 'A cota da API está esgotada.' . $detalhe );
+		}
+		// Modelo descontinuado: é o caso que a reserva existe para cobrir, e
+		// como "http" genérico ele nunca trocava de modelo.
+		if ( 404 === $codigo ) {
+			return new WP_Error( 'modelo_inexistente', 'O modelo não existe mais para esta chave.' . $detalhe );
 		}
 		if ( in_array( $codigo, array( 400, 401, 403 ), true ) ) {
 			return new WP_Error( 'chave_invalida', 'A API recusou a requisição.' . $detalhe );
@@ -571,7 +655,23 @@ class Livia_Gemini {
 				. "Enquanto isso, {$contato} te atende normalmente.";
 		}
 
-		return "Não consegui responder agora — parece que a conexão falhou.\n"
-			. 'Tente perguntar de novo daqui a pouco.';
+		// Um código, uma explicação verdadeira. "A conexão falhou" para tudo
+		// era o que fazia a LivIA parecer quebrada sem motivo: a pessoa não
+		// tinha como saber se o problema era a internet dela ou o nosso.
+		if ( 'indisponivel' === $codigo ) {
+			return "O serviço que eu uso para responder está sobrecarregado neste instante.\n"
+				. 'Não é nada aí do seu lado — tente de novo em alguns segundos.';
+		}
+		if ( in_array( $codigo, array( 'sem_texto', 'resposta_ilegivel', 'truncado' ), true ) ) {
+			return "Não consegui montar uma resposta para essa pergunta.\n"
+				. "Tente perguntar de outro jeito — ou, se preferir, fale com {$contato}.";
+		}
+		if ( 'modelo_inexistente' === $codigo ) {
+			return "Estou passando por uma manutenção e não consigo responder agora.\n"
+				. "Enquanto isso, {$contato} te atende normalmente.";
+		}
+
+		return "A resposta demorou mais do que devia e a conexão caiu no caminho.\n"
+			. 'Sua pergunta não se perdeu: é só tentar de novo.';
 	}
 }

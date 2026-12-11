@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       LivIA
  * Description:       Atendente virtual que tira dúvidas de quem está preenchendo os briefings da Joinvix. Responde só o que está na base de conhecimento; fora disso, encaminha para o atendimento humano.
- * Version:           0.7.0
+ * Version:           0.8.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Joinvix
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'LIVIA_VERSAO', '0.7.0' );
+define( 'LIVIA_VERSAO', '0.8.0' );
 define( 'LIVIA_DIR', plugin_dir_path( __FILE__ ) );
 define( 'LIVIA_URL', plugin_dir_url( __FILE__ ) );
 

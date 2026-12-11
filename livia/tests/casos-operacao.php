@@ -234,4 +234,28 @@ return array(
 			return livia_teste_emails() ? 'tentou mandar para um endereço inválido' : null;
 		},
 	),
+
+	array(
+		'grupo' => 'cache',
+		'nome'  => 'depois de falhar, o cache não é recriado a cada pergunta',
+		'executar' => function () {
+			livia_teste_zerar();
+			add_filter( 'livia_cache_contexto', '__return_true' );
+			$chamadas = 0;
+			add_filter( 'livia_pre_criar_cache', function () use ( &$chamadas ) {
+				++$chamadas;
+				return false;
+			} );
+
+			Livia_Cache::nome( 'instrução curta', 'gemini-3.5-flash-lite' );
+			Livia_Cache::nome( 'instrução curta', 'gemini-3.5-flash-lite' );
+			Livia_Cache::nome( 'instrução curta', 'gemini-3.5-flash-lite' );
+			remove_all_filters( 'livia_cache_contexto' );
+			remove_all_filters( 'livia_pre_criar_cache' );
+
+			// Cada tentativa é uma ida à API antes da resposta, com o cliente
+			// olhando para os pontinhos.
+			return 1 === $chamadas ? null : "tentou criar {$chamadas} vezes seguidas";
+		},
+	),
 );
